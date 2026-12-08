@@ -4,17 +4,19 @@ import { useState } from "react"
 import Link from "next/link"
 import { AdminHeader } from "@/components/admin-header"
 import { Button } from "@/components/ui/button"
-import { Card } from "@/components/ui/card"
-import { FileText, Plus, ShieldAlert } from "lucide-react"
+import { Badge } from "@/components/ui/badge"
+import { StatePanel } from "@/components/ui/state-panel"
+import { PageShell } from "@/components/ui/page-shell"
+import { FileText, Plus } from "lucide-react"
 import { useQuestions } from "@/hooks/queries/useQuestions"
-import { formatStatusLabel, getStatusTone } from "@/lib/helpers/questions"
+import { formatStatusLabel, getStatusVariant } from "@/lib/helpers/questions"
 import type { PaperRecord } from "@/types/questions"
 
 const PAGE_SIZE = 10
 
 export default function AdminPapersPage() {
   const [page, setPage] = useState(1)
-  const { data, isLoading, isError, error } = useQuestions({ page, limit: PAGE_SIZE })
+  const { data, isLoading, isError, error, refetch } = useQuestions({ page, limit: PAGE_SIZE })
   const papers = (data?.data ?? []) as PaperRecord[]
   const meta = data?.meta ?? {
     page,
@@ -40,24 +42,18 @@ export default function AdminPapersPage() {
     meta.totalItems === 0 ? 0 : Math.min(meta.totalItems, (meta.page - 1) * meta.limit + papers.length)
 
   return (
-    <div className="min-h-screen bg-muted/40">
-      <AdminHeader title="Question Papers" />
+    <div className="min-h-screen bg-background">
+      <AdminHeader title="" />
 
-      <main className="max-w-5xl mx-auto px-4 py-8">
+      <PageShell width="compact">
         <div className="flex flex-wrap justify-between items-center mb-6 gap-4">
           <div>
-            <h1 className="text-2xl font-semibold text-foreground tracking-tight">All Papers</h1>
-            <p className="text-sm text-muted-foreground">Create, view, and manage assessments</p>
+            <h1 className="page-title">Question Papers</h1>
+            <p className="page-description">Create, view, and manage assessments</p>
           </div>
           <div className="flex gap-3">
-            <Link href="/admin/security">
-              <Button variant="outline" size="sm" className="gap-2 px-4 shadow-sm">
-                <ShieldAlert className="w-3 h-3" />
-                Security
-              </Button>
-            </Link>
             <Link href="/admin/questions/create-paper">
-              <Button size="sm" className="gap-2 px-4 shadow-sm">
+              <Button size="sm" className="gap-2">
                 <Plus className="w-3 h-3" />
                 Create
               </Button>
@@ -65,69 +61,85 @@ export default function AdminPapersPage() {
           </div>
         </div>
 
-        {isLoading && <p className="text-sm text-muted-foreground mb-4">Loading questions...</p>}
+        {isLoading && (
+          <StatePanel
+            kind="loading"
+            title="Loading question papers"
+            className="mb-4"
+          />
+        )}
         {isError && (
-          <p className="text-sm text-destructive mb-4">
-            Failed to load questions: {error instanceof Error ? error.message : "Unknown error"}
-          </p>
+          <StatePanel
+            kind="error"
+            title="Couldn’t load question papers"
+            description={error instanceof Error ? error.message : "Please try again."}
+            action={
+              <Button variant="outline" size="sm" onClick={() => void refetch()}>
+                Try again
+              </Button>
+            }
+            className="mb-4"
+          />
         )}
         {!isLoading && !isError && papers.length === 0 && (
-          <Card className="p-8 text-sm text-muted-foreground border border-border/60 shadow-sm">
-            No papers match the current filters.
-          </Card>
+          <StatePanel
+            kind="empty"
+            title="No question papers yet"
+            description="Create your first paper to get started."
+            action={
+              <Button size="sm" className="gap-2" asChild>
+                <Link href="/admin/questions/create-paper">
+                  <Plus className="w-3 h-3" />
+                  Create question paper
+                </Link>
+              </Button>
+            }
+          />
         )}
 
         {papers.length > 0 && (
           <>
-            <div className="grid gap-4 md:grid-cols-2">
+            <div className="overflow-hidden border border-border bg-card">
+              <div className="hidden grid-cols-[minmax(0,1fr)_9rem_12rem] gap-4 border-b border-border bg-muted/40 px-5 py-3 text-xs font-semibold uppercase tracking-[0.1em] text-muted-foreground sm:grid">
+                <span>Assessment paper</span>
+                <span>Status</span>
+                <span className="text-right">Actions</span>
+              </div>
               {papers.map((paper) => {
                 const statusLabel = formatStatusLabel(paper.status)
                 const description = paper.description ?? "General"
                 const questionCount = paper._count?.questions ?? "—"
 
                 return (
-                  <Card
+                  <div
                     key={paper.id}
-                    className="p-5 flex items-center justify-between gap-5 border border-border/60 bg-background shadow-sm hover:shadow-md hover:border-primary/30 transition rounded-2xl"
+                    className="grid gap-3 border-b border-border px-4 py-4 last:border-b-0 transition-colors hover:bg-muted/30 sm:grid-cols-[minmax(0,1fr)_9rem_12rem] sm:items-center sm:gap-4 sm:px-5"
                   >
-                    <div className="flex items-center gap-3 min-w-0">
-                      <div className="h-11 w-11 rounded-xl bg-primary/10 text-primary flex items-center justify-center">
-                        <FileText className="w-5 h-5" />
-                      </div>
-                      <div>
-                        <h3 className="font-semibold text-base text-foreground truncate max-w-md">
+                    <div className="flex min-w-0 items-start gap-3">
+                      <span className="mt-0.5 flex size-9 shrink-0 items-center justify-center bg-primary/8 text-primary">
+                        <FileText className="size-[18px]" aria-hidden="true" />
+                      </span>
+                      <div className="min-w-0">
+                        <h2 className="break-words text-sm font-semibold text-foreground">
                           {paper.title}
-                        </h3>
-                        <p className="text-xs text-muted-foreground">
-                          {description} • {questionCount} questions
+                        </h2>
+                        <p className="mt-1 break-words text-sm text-muted-foreground">
+                          {description} <span aria-hidden="true">·</span> {questionCount} questions
                         </p>
                       </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span
-                        className={`inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-medium ${getStatusTone(
-                          paper.status
-                        )}`}
-                      >
-                        {statusLabel}
-                      </span>
+                    <div className="pl-12 sm:pl-0">
+                      <Badge variant={getStatusVariant(paper.status)}>{statusLabel}</Badge>
+                    </div>
+                    <div className="flex items-center gap-2 pl-12 sm:justify-end sm:pl-0">
                       <Link href={`/admin/questions/edit-paper/${paper.id}`}>
-                        <Button size="sm" className="px-4 hover:shadow-sm" title="Edit paper details">
-                          Edit
-                        </Button>
+                        <Button size="sm" variant="outline" title="Edit paper details">Edit</Button>
                       </Link>
                       <Link href={`/admin/questions/${paper.id}`}>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="px-4 hover:shadow-sm"
-                          title="View paper"
-                        >
-                          View
-                        </Button>
+                        <Button size="sm" title="View paper">Open</Button>
                       </Link>
                     </div>
-                  </Card>
+                  </div>
                 )
               })}
             </div>
@@ -150,7 +162,7 @@ export default function AdminPapersPage() {
             </div>
           </>
         )}
-      </main>
+      </PageShell>
     </div>
   )
 }
